@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Studio Pasfoto Layout Engine</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+    <style>
+        body { background-color: #f3f4f6; font-family: sans-serif; }
+        .canvas-wrapper {
+            background: #e5e7eb;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            border: 2px dashed #9ca3af;
+            display: flex;
+            justify-content: center;
+            overflow: auto;
+            max-height: 80vh;
+        }
+        canvas {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            background: white;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body>
+    <div class="max-w-7xl mx-auto py-8 px-4">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-800">Pro Studio Pasfoto Layout Engine</h1>
+            <p class="text-gray-600 mt-2">Dukungan A4, Margin, Custom Template, AI Background & Mode Bulk Massal (300 DPI)</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <div class="lg:col-span-4 space-y-6">
+                
+                <div class="bg-white p-5 rounded-xl shadow-md border border-gray-200 space-y-4">
+                    <h2 class="font-bold text-gray-800 border-b pb-2">1. Pengaturan Kertas</h2>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Ukuran Kertas</label>
+                            <select id="canvasSize" class="w-full border border-gray-300 rounded p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                <option value="4R">4R (1200 x 1800 px)</option>
+                                <option value="A4">A4 (2480 x 3508 px)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-600 mb-1">Margin / Padding (px)</label>
+                            <input type="number" id="canvasMargin" value="0" min="0" class="w-full border border-gray-300 rounded p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl shadow-md border border-gray-200 space-y-4">
+                    <h2 class="font-bold text-gray-800 border-b pb-2">2. Mode Operasi & AI Studio</h2>
+                    <select id="appMode" class="w-full border border-blue-400 bg-blue-50 text-blue-900 rounded p-2.5 font-semibold focus:ring-2 focus:ring-blue-500 outline-none">
+                        <option value="preset">Mode Preset (Sesuai Standar Studio)</option>
+                        <option value="custom">Mode Custom (Drag & Drop)</option>
+                        <option value="bulk">Mode Bulk (Banyak Foto Sekaligus)</option>
+                    </select>
+
+                    <div class="space-y-3 mt-3 pt-3 border-t border-gray-100">
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="aiBgToggle" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 cursor-pointer">
+                            <label for="aiBgToggle" class="text-xs font-semibold text-gray-700 cursor-pointer">Ganti Background AI</label>
+                        </div>
+                        <div class="pl-6">
+                            <select id="aiBgColor" class="w-full border border-gray-300 rounded p-1.5 text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                                <option value="red_texture">Merah (Tekstur Kain)</option>
+                                <option value="blue_texture">Biru (Tekstur Kain)</option>
+                                <option value="red_solid">Merah (Warna Solid)</option>
+                                <option value="blue_solid">Biru (Warna Solid)</option>
+                            </select>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="checkbox" id="aiCropToggle" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 cursor-pointer">
+                            <label for="aiCropToggle" class="text-xs font-semibold text-gray-700 cursor-pointer">Auto-Crop AI (Pusatkan Wajah)</label>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-gray-500">Pilih pengaturan AI sebelum mengupload foto. Proses berjalan offline di browser Anda.</p>
+                </div>
+
+                <div id="panelPreset" class="bg-white p-5 rounded-xl shadow-md border border-gray-200 space-y-4">
+                    <h2 class="font-bold text-gray-800 border-b pb-2">Pengaturan Preset</h2>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Upload 1 Foto</label>
+                        <input type="file" id="presetUpload" accept="image/*" class="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200 cursor-pointer border rounded" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Pilih Formasi Layout</label>
+                        <select id="presetSize" class="w-full border border-gray-300 rounded p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="2x3">Layout 2x3 (Total 21 Foto)</option>
+                            <option value="3x4">Layout 3x4 (Murni 12 Foto 3x4)</option>
+                            <option value="4x6">Layout 4x6 (5 Foto 4x6 + 1 Foto 3x4 + 2 Foto 2x3)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="panelCustom" class="hidden bg-white p-5 rounded-xl shadow-md border border-gray-200 space-y-4">
+                    <h2 class="font-bold text-gray-800 border-b pb-2">Custom Drag & Drop</h2>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Foto Aktif (Stempel)</label>
+                        <input type="file" id="customUpload" accept="image/*" class="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200 cursor-pointer border rounded" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Ukuran Stempel untuk di Drop</label>
+                        <select id="dragSizeSelect" class="w-full border border-gray-300 rounded p-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="2x3">2x3 Portrait</option>
+                            <option value="2x3_L">2x3 Landscape</option>
+                            <option value="3x4">3x4 Portrait</option>
+                            <option value="3x4_L">3x4 Landscape</option>
+                            <option value="4x6">4x6 Portrait</option>
+                            <option value="4x6_L">4x6 Landscape</option>
+                        </select>
+                    </div>
+                    <div class="bg-yellow-50 p-3 rounded border border-yellow-200 text-xs text-yellow-800 space-y-1">
+                        <p><strong>Klik Kiri:</strong> Tempelkan foto di kanvas.</p>
+                        <p><strong>Klik Kanan:</strong> Hapus foto dari kanvas.</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="btnExport" class="flex-1 bg-gray-700 hover:bg-gray-800 text-white text-xs py-2 rounded">Ekspor Layout (JSON)</button>
+                        <label class="flex-1 bg-gray-700 hover:bg-gray-800 text-white text-xs py-2 rounded text-center cursor-pointer">
+                            Impor Layout
+                            <input type="file" id="btnImport" accept=".json" class="hidden">
+                        </label>
+                    </div>
+                    <button id="btnClearCustom" class="w-full bg-red-500 hover:bg-red-600 text-white text-xs py-2 rounded font-semibold">Bersihkan Kanvas</button>
+                </div>
+
+                <div id="panelBulk" class="hidden bg-white p-5 rounded-xl shadow-md border border-gray-200 space-y-4">
+                    <h2 class="font-bold text-gray-800 border-b pb-2">Bulk Massal Automatis (2D Bin Packing)</h2>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Upload Banyak Foto</label>
+                        <input type="file" id="bulkUpload" accept="image/*" multiple class="w-full text-sm text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-purple-100 file:text-purple-700 hover:file:bg-purple-200 cursor-pointer border rounded" />
+                    </div>
+                    <div class="overflow-x-auto max-h-60 border rounded">
+                        <table class="w-full text-xs text-left text-gray-600">
+                            <thead class="bg-gray-100 sticky top-0">
+                                <tr>
+                                    <th class="p-2">Foto</th>
+                                    <th class="p-2 text-center">2x3</th>
+                                    <th class="p-2 text-center">3x4</th>
+                                    <th class="p-2 text-center">4x6</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bulkTableBody">
+                                <tr><td colspan="4" class="p-4 text-center text-gray-400">Belum ada foto.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button id="btnGenerateBulk" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-sm py-2 rounded font-semibold transition">Susun Cerdas (Auto Multi-Page)</button>
+                    <p class="text-[10px] text-gray-500 leading-tight">Sistem memindai celah kosong menggunakan algoritma Bin Packing 2D. Jika layout membutuhkan >1 lembar, halaman akan dibuat otomatis dan diunduh dalam format ZIP.</p>
+                    
+                    <div id="bulkPageControls" class="hidden flex justify-between items-center mt-2 border-t pt-2">
+                        <button id="btnPrevPage" class="bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-xs font-semibold transition disabled:opacity-50">◀ Prev</button>
+                        <span id="bulkPageLabel" class="text-xs font-bold text-gray-700">Halaman 1 / 1</span>
+                        <button id="btnNextPage" class="bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-xs font-semibold transition disabled:opacity-50">Next ▶</button>
+                    </div>
+                </div>
+
+                <button id="downloadBtn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition">
+                    ⬇️ Download Gambar Cetak
+                </button>
+            </div>
+
+            <div class="lg:col-span-8 bg-white p-6 rounded-xl shadow-md border border-gray-200 flex flex-col">
+                <h3 class="font-semibold text-gray-800 mb-4 flex items-center justify-between border-b pb-2">
+                    <span>Preview Area Cetak</span>
+                    <span id="canvasDimLabel" class="text-xs bg-gray-200 text-gray-700 px-2 py-1 rounded">1200 x 1800 px</span>
+                </h3>
+                
+                <div class="canvas-wrapper flex-1 relative">
+                    <div id="marginOverlay" class="absolute pointer-events-none border-2 border-blue-500 border-dashed" style="display:none; z-index: 10;"></div>
+                    <canvas id="canvasPreview" class="max-w-full h-auto"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const canvasSizeSelect = document.getElementById('canvasSize');
+        const canvasMarginInput = document.getElementById('canvasMargin');
+        const appModeSelect = document.getElementById('appMode');
+        
+        const panelPreset = document.getElementById('panelPreset');
+        const panelCustom = document.getElementById('panelCustom');
+        const panelBulk = document.getElementById('panelBulk');
+
+        const presetUpload = document.getElementById('presetUpload');
+        const presetSize = document.getElementById('presetSize');
+
+        const customUpload = document.getElementById('customUpload');
+        const dragSizeSelect = document.getElementById('dragSizeSelect');
+        const btnExport = document.getElementById('btnExport');
+        const btnImport = document.getElementById('btnImport');
+        const btnClearCustom = document.getElementById('btnClearCustom');
+
+        const bulkUpload = document.getElementById('bulkUpload');
+        const bulkTableBody = document.getElementById('bulkTableBody');
+        const btnGenerateBulk = document.getElementById('btnGenerateBulk');
+        const bulkPageControls = document.getElementById('bulkPageControls');
+        const btnPrevPage = document.getElementById('btnPrevPage');
+        const btnNextPage = document.getElementById('btnNextPage');
+        const bulkPageLabel = document.getElementById('bulkPageLabel');
+
+        const downloadBtn = document.getElementById('downloadBtn');
+        const canvas = document.getElementById('canvasPreview');
+        const canvasDimLabel = document.getElementById('canvasDimLabel');
+        const marginOverlay = document.getElementById('marginOverlay');
+        const ctx = canvas.getContext('2d');
+
+        // Core Configurations
+        const W23 = 255, H23 = 330;
+        const W34 = 330, H34 = 450;
+        const W46 = 450, H46 = 660;
+        const M = 12; 
+
+        const bW23 = W23 + (2 * M), bH23 = H23 + (2 * M); 
+        const bW34 = W34 + (2 * M), bH34 = H34 + (2 * M); 
+        const bW46 = W46 + (2 * M), bH46 = H46 + (2 * M); 
+
+        // Global States
+        let globalCanvasW = 1200;
+        let globalCanvasH = 1800;
+        let globalMargin = 0;
+
+        let activeSingleImage = null; 
+        
+        let customItems = []; 
+        let mouseX = 0, mouseY = 0;
+        let isHovering = false;
+
+        // State Bulk Mode (Multi-Page)
+        let bulkImages = []; 
+        let bulkPages = []; 
+        let currentBulkPage = 0; 
+
+        // ---- AI BACKGROUND REMOVAL (MediaPipe) ----
+        // ---- AI BACKGROUND REMOVAL & AUTO CROP (MediaPipe) ----
+        const aiBgToggle = document.getElementById('aiBgToggle');
+        const aiBgColor = document.getElementById('aiBgColor');
+        const aiCropToggle = document.getElementById('aiCropToggle');
+        let aiResolve = null;
+
+        const selfieSegmentation = new SelfieSegmentation({locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`;
+        }});
+        selfieSegmentation.setOptions({ modelSelection: 1 });
+
+        selfieSegmentation.onResults((results) => {
+            const w = results.image.width;
+            const h = results.image.height;
+            
+            const doBg = aiBgToggle.checked;
+            const doCrop = aiCropToggle.checked;
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = w; tempCanvas.height = h;
+            const tCtx = tempCanvas.getContext('2d');
+
+            // 1. Eksekusi Background Replacement
+            if (doBg) {
+                const bgColorVal = aiBgColor.value;
+                let isBlue = bgColorVal.includes('blue');
+                let isTexture = bgColorVal.includes('texture');
+
+                tCtx.fillStyle = isTexture ? (isBlue ? '#003366' : '#8B0000') : (isBlue ? '#0B5E9F' : '#B11219');
+                tCtx.fillRect(0, 0, w, h);
+
+                if (isTexture) {
+                    const grad = tCtx.createRadialGradient(w/2, h/3, h/4, w/2, h/2, h);
+                    grad.addColorStop(0, isBlue ? 'rgba(60, 130, 255, 0.25)' : 'rgba(255, 60, 60, 0.25)');
+                    grad.addColorStop(1, 'rgba(0, 0, 0, 0.7)');
+                    tCtx.fillStyle = grad;
+                    tCtx.fillRect(0, 0, w, h);
+
+                    const imgData = tCtx.getImageData(0, 0, w, h);
+                    const data = imgData.data;
+                    for (let i = 0; i < data.length; i += 4) {
+                        const noise = (Math.random() - 0.5) * 20;
+                        data[i] = Math.max(0, Math.min(255, data[i] + noise));
+                        data[i+1] = Math.max(0, Math.min(255, data[i+1] + noise));
+                        data[i+2] = Math.max(0, Math.min(255, data[i+2] + noise));
+                    }
+                    tCtx.putImageData(imgData, 0, 0);
+                }
+
+                const personCanvas = document.createElement('canvas');
+                personCanvas.width = w; personCanvas.height = h;
+                const pCtx = personCanvas.getContext('2d');
+                pCtx.drawImage(results.image, 0, 0);
+                pCtx.globalCompositeOperation = 'destination-in';
+                pCtx.drawImage(results.segmentationMask, 0, 0);
+
+                tCtx.globalCompositeOperation = 'source-over';
+                tCtx.drawImage(personCanvas, 0, 0);
+            } else {
+                tCtx.drawImage(results.image, 0, 0);
+            }
+
+            // 2. Eksekusi Auto-Crop (Center Wajah)
+            if (doCrop) {
+                // Memindai Mask untuk Bounding Box Area Manusia
+                const maskTemp = document.createElement('canvas');
+                maskTemp.width = 128; maskTemp.height = 128;
+                const mtCtx = maskTemp.getContext('2d');
+                mtCtx.drawImage(results.segmentationMask, 0, 0, 128, 128);
+                const mData = mtCtx.getImageData(0,0,128,128).data;
+                
+                let minX = 128, minY = 128, maxX = 0, maxY = 0;
+                for(let y=0; y<128; y++){
+                    for(let x=0; x<128; x++){
+                        if(mData[(y*128 + x)*4 + 3] > 128) { 
+                            if(x < minX) minX = x;
+                            if(x > maxX) maxX = x;
+                            if(y < minY) minY = y;
+                            if(y > maxY) maxY = y;
+                        }
+                    }
+                }
+
+                const scaleX = w / 128;
+                const scaleY = h / 128;
+                
+                const headTop = minY * scaleY;
+                const personBottom = maxY * scaleY;
+                const personLeft = minX * scaleX;
+                const personRight = maxX * scaleX;
+                const personCenter = (personLeft + personRight) / 2;
+
+                // Hitung margin atas kepala (headroom) 12% dan potong ke rasio 3:4
+                const headMargin = (personBottom - headTop) * 0.12; 
+                const cropTop = Math.max(0, headTop - headMargin);
+                const cropBottom = Math.min(h, personBottom + headMargin);
+                const cropHeight = cropBottom - cropTop;
+                
+                const cropWidth = cropHeight * (3/4);
+                let cropLeft = personCenter - (cropWidth / 2);
+                
+                if(cropLeft < 0) cropLeft = 0;
+                if(cropLeft + cropWidth > w) cropLeft = w - cropWidth;
+
+                const finalCanvas = document.createElement('canvas');
+                finalCanvas.width = cropWidth;
+                finalCanvas.height = cropHeight;
+                const fCtx = finalCanvas.getContext('2d');
+                fCtx.fillStyle = '#FFFFFF';
+                fCtx.fillRect(0,0,cropWidth,cropHeight);
+                fCtx.drawImage(tempCanvas, cropLeft, cropTop, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+                
+                if (aiResolve) aiResolve(finalCanvas.toDataURL('image/png'));
+            } else {
+                if (aiResolve) aiResolve(tempCanvas.toDataURL('image/png'));
+            }
+        });
+
+        async function processAI(imgElement) {
+            return new Promise(async (resolve) => {
+                aiResolve = resolve;
+                await selfieSegmentation.send({image: imgElement});
+            });
+        }
+
+        // ---- EVENT LISTENERS GLOBAL ----
+        appModeSelect.addEventListener('change', () => {
+            panelPreset.classList.add('hidden');
+            panelCustom.classList.add('hidden');
+            panelBulk.classList.add('hidden');
+
+            if (appModeSelect.value === 'preset') panelPreset.classList.remove('hidden');
+            if (appModeSelect.value === 'custom') panelCustom.classList.remove('hidden');
+            if (appModeSelect.value === 'bulk') panelBulk.classList.remove('hidden');
+
+            renderEngine();
+        });
+
+        canvasSizeSelect.addEventListener('change', renderEngine);
+        canvasMarginInput.addEventListener('input', renderEngine);
+
+        // ---- FILE UPLOADS ----
+        async function handleSingleUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = async () => {
+                    if (aiBgToggle.checked || aiCropToggle.checked) {
+                        downloadBtn.innerText = "⏳ Memproses AI Studio...";
+                        const processedUrl = await processAI(img);
+                        const finalImg = new Image();
+                        finalImg.onload = () => {
+                            activeSingleImage = finalImg;
+                            downloadBtn.innerText = "⬇️ Download Gambar Cetak";
+                            renderEngine();
+                        };
+                        finalImg.src = processedUrl;
+                    } else {
+                        activeSingleImage = img;
+                        renderEngine();
+                    }
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        presetUpload.addEventListener('change', handleSingleUpload);
+        customUpload.addEventListener('change', handleSingleUpload);
+        presetSize.addEventListener('change', renderEngine);
+
+        // ---- DRAWING KOTAK MURNI ----
+        function drawBox(img, x, y, coreW, coreH, rotate = false) {
+            let boxW = coreW + (2 * M);
+            let boxH = coreH + (2 * M);
+            if (rotate) {
+                boxW = coreH + (2 * M);
+                boxH = coreW + (2 * M);
+            }
+
+            ctx.save();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(x, y, boxW, boxH);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x + 0.5, y + 0.5, boxW - 1, boxH - 1); 
+
+            const contentX = x + M;
+            const contentY = y + M;
+            let contentW = coreW;
+            let contentH = coreH;
+
+            if (rotate) {
+                contentW = coreH;
+                contentH = coreW;
+            }
+
+            if (img) {
+                ctx.beginPath();
+                ctx.rect(contentX, contentY, contentW, contentH);
+                ctx.clip();
+
+                const imgRatio = img.width / img.height;
+                let dW, dH;
+
+                if (rotate) {
+                    ctx.translate(contentX + contentW / 2, contentY + contentH / 2);
+                    ctx.rotate(90 * Math.PI / 180);
+                    if (imgRatio > (coreW / coreH)) { dH = coreH; dW = coreH * imgRatio; } 
+                    else { dW = coreW; dH = coreW / imgRatio; }
+                    ctx.drawImage(img, -dW / 2, -dH / 2, dW, dH);
+                } else {
+                    if (imgRatio > (contentW / contentH)) { dH = contentH; dW = contentH * imgRatio; } 
+                    else { dW = contentW; dH = contentW / imgRatio; }
+                    ctx.drawImage(img, contentX + contentW / 2 - dW / 2, contentY + contentH / 2 - dH / 2, dW, dH);
+                }
+            }
+            ctx.restore();
+        }
+
+        // ---- RENDER ENGINE MASTER ----
+        function renderEngine() {
+            if (canvasSizeSelect.value === 'A4') {
+                globalCanvasW = 2480; globalCanvasH = 3508;
+            } else {
+                globalCanvasW = 1200; globalCanvasH = 1800;
+            }
+            globalMargin = parseInt(canvasMarginInput.value) || 0;
+
+            canvas.width = globalCanvasW;
+            canvas.height = globalCanvasH;
+            canvasDimLabel.innerText = `${globalCanvasW} x ${globalCanvasH} px`;
+
+            // Draw Margin Overlay
+            if(globalMargin > 0) {
+                 const rect = canvas.getBoundingClientRect();
+                 const scaleX = rect.width / canvas.width;
+                 const scaleY = rect.height / canvas.height;
+                 
+                 marginOverlay.style.display = 'block';
+                 marginOverlay.style.left = (globalMargin * scaleX) + 'px';
+                 marginOverlay.style.top = (globalMargin * scaleY) + 'px';
+                 marginOverlay.style.width = ((globalCanvasW - 2*globalMargin) * scaleX) + 'px';
+                 marginOverlay.style.height = ((globalCanvasH - 2*globalMargin) * scaleY) + 'px';
+            } else {
+                 marginOverlay.style.display = 'none';
+            }
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, globalCanvasW, globalCanvasH);
+
+            const mode = appModeSelect.value;
+            const availW = globalCanvasW - (2 * globalMargin);
+            const availH = globalCanvasH - (2 * globalMargin);
+
+            if (mode === 'preset') {
+                renderPreset(availW, availH);
+            } else if (mode === 'custom') {
+                renderCustom();
+            } else if (mode === 'bulk') {
+                renderBulk();
+            }
+        }
+
+        // ---- LOGIKA PRESET ----
+        function renderPreset(availW, availH) {
+            const pMode = presetSize.value;
+            let totalW = 0, totalH = 0;
+
+            if (pMode === '2x3') {
+                totalW = (3 * bW23) + bH23; 
+                totalH = Math.max(5 * bH23, 6 * bW23); 
+                let sX = globalMargin + Math.floor((availW - totalW) / 2);
+                let sY = globalMargin + Math.floor((availH - totalH) / 2);
+
+                for(let r=0; r<5; r++) for(let c=0; c<3; c++) drawBox(activeSingleImage, sX + c*bW23, sY + r*bH23, W23, H23, false);
+                for(let r=0; r<6; r++) drawBox(activeSingleImage, sX + 3*bW23, sY + r*bW23, W23, H23, true);
+            } 
+            else if (pMode === '3x4') {
+                totalW = (2 * bW34) + bH34; 
+                totalH = (3 * bH34) + bW34; 
+                let sX = globalMargin + Math.floor((availW - totalW) / 2);
+                let sY = globalMargin + Math.floor((availH - totalH) / 2);
+
+                for(let r = 0; r < 3; r++) {
+                    for(let c = 0; c < 2; c++) {
+                        drawBox(activeSingleImage, sX + (c * bW34), sY + (r * bH34), W34, H34, false);
+                    }
+                }
+                const sXR = sX + (2 * bW34);
+                for(let r = 0; r < 4; r++) drawBox(activeSingleImage, sXR, sY + (r * bW34), W34, H34, true);
+                const sYB = sY + (3 * bH34);
+                for(let c = 0; c < 2; c++) drawBox(activeSingleImage, sX + (c * bH34), sYB, W34, H34, true);
+            } 
+            else if (pMode === '4x6') {
+                totalW = bW46 + bH46;
+                totalH = Math.max((2*bH46)+bW34, (3*bW46)+bH23);
+                let sX = globalMargin + Math.floor((availW - totalW) / 2);
+                let sY = globalMargin + Math.floor((availH - totalH) / 2);
+
+                for(let r=0; r<2; r++) drawBox(activeSingleImage, sX, sY + r*bH46, W46, H46, false);
+                drawBox(activeSingleImage, sX, sY + 2*bH46, W34, H34, true);
+                for(let r=0; r<3; r++) drawBox(activeSingleImage, sX + bW46, sY + r*bW46, W46, H46, true);
+                for(let c=0; c<2; c++) drawBox(activeSingleImage, sX + bW46 + (Math.floor((bH46-(2*bW23))/2)) + c*bW23, sY + 3*bW46, W23, H23, false);
+            } 
+        }
+
+        // ---- LOGIKA CUSTOM DRAG & DROP ----
+        function getCustomDim() {
+            const val = dragSizeSelect.value;
+            let cW, cH, rotate = false;
+            if (val.includes('2x3')) { cW = W23; cH = H23; }
+            else if (val.includes('3x4')) { cW = W34; cH = H34; }
+            else if (val.includes('4x6')) { cW = W46; cH = H46; }
+            if (val.includes('_L')) rotate = true;
+            let bW = rotate ? cH + (2*M) : cW + (2*M);
+            let bH = rotate ? cW + (2*M) : cH + (2*M);
+            return { cW, cH, bW, bH, rotate };
+        }
+
+        function checkCustomOverlap(x, y, w, h) {
+            if (x < globalMargin || y < globalMargin || x + w > globalCanvasW - globalMargin || y + h > globalCanvasH - globalMargin) return true;
+            for (let item of customItems) {
+                let iw = item.rotate ? item.cH + (2*M) : item.cW + (2*M);
+                let ih = item.rotate ? item.cW + (2*M) : item.cH + (2*M);
+                if (x < item.x + iw && x + w > item.x && y < item.y + ih && y + h > item.y) return true;
+            }
+            return false;
+        }
+
+        function getSnappedPos(rawX, rawY, w, h) {
+            let snapX = rawX, snapY = rawY;
+            const SNAP_DIST = 15; 
+            let xs = [globalMargin, globalCanvasW - globalMargin - w];
+            let ys = [globalMargin, globalCanvasH - globalMargin - h];
+            for (let item of customItems) {
+                let iw = item.rotate ? item.cH + (2*M) : item.cW + (2*M);
+                let ih = item.rotate ? item.cW + (2*M) : item.cH + (2*M);
+                xs.push(item.x - w, item.x + iw, item.x);
+                ys.push(item.y - h, item.y + ih, item.y);
+            }
+            let minDx = SNAP_DIST, minDy = SNAP_DIST;
+            for (let x of xs) { if (Math.abs(rawX - x) < minDx) { minDx = Math.abs(rawX - x); snapX = x; } }
+            for (let y of ys) { if (Math.abs(rawY - y) < minDy) { minDy = Math.abs(rawY - y); snapY = y; } }
+            return { x: snapX, y: snapY };
+        }
+
+        window.addEventListener('resize', renderEngine);
+
+        canvas.addEventListener('mousemove', e => {
+            if (appModeSelect.value !== 'custom') return;
+            const rect = canvas.getBoundingClientRect();
+            mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+            mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+            isHovering = true;
+            renderEngine();
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            if (appModeSelect.value !== 'custom') return;
+            isHovering = false;
+            renderEngine();
+        });
+
+        canvas.addEventListener('click', e => {
+            if (appModeSelect.value !== 'custom') return;
+            const dim = getCustomDim();
+            let rawX = mouseX - (dim.bW / 2);
+            let rawY = mouseY - (dim.bH / 2);
+            let snap = getSnappedPos(rawX, rawY, dim.bW, dim.bH);
+            
+            if (!checkCustomOverlap(snap.x, snap.y, dim.bW, dim.bH)) {
+                customItems.push({ x: snap.x, y: snap.y, cW: dim.cW, cH: dim.cH, rotate: dim.rotate, img: activeSingleImage });
+                renderEngine();
+            }
+        });
+
+        canvas.addEventListener('contextmenu', e => {
+            e.preventDefault();
+            if (appModeSelect.value !== 'custom') return;
+            const rect = canvas.getBoundingClientRect();
+            let mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+            let my = (e.clientY - rect.top) * (canvas.height / rect.height);
+            
+            for (let i = customItems.length - 1; i >= 0; i--) {
+                let itm = customItems[i];
+                let bW = itm.rotate ? itm.cH + (2*M) : itm.cW + (2*M);
+                let bH = itm.rotate ? itm.cW + (2*M) : itm.cH + (2*M);
+                if (mx >= itm.x && mx <= itm.x + bW && my >= itm.y && my <= itm.y + bH) {
+                    customItems.splice(i, 1);
+                    renderEngine();
+                    break;
+                }
+            }
+        });
+
+        function renderCustom() {
+            for (let itm of customItems) {
+                drawBox(itm.img || activeSingleImage, itm.x, itm.y, itm.cW, itm.cH, itm.rotate);
+            }
+            if (isHovering) {
+                const dim = getCustomDim();
+                let rawX = mouseX - (dim.bW / 2);
+                let rawY = mouseY - (dim.bH / 2);
+                let snap = getSnappedPos(rawX, rawY, dim.bW, dim.bH);
+                let invalid = checkCustomOverlap(snap.x, snap.y, dim.bW, dim.bH);
+
+                ctx.save();
+                ctx.globalAlpha = 0.5;
+                drawBox(activeSingleImage, snap.x, snap.y, dim.cW, dim.cH, dim.rotate);
+                ctx.fillStyle = invalid ? 'rgba(255, 0, 0, 0.4)' : 'rgba(0, 255, 0, 0.4)';
+                ctx.fillRect(snap.x, snap.y, dim.bW, dim.bH);
+                ctx.restore();
+            }
+        }
+
+        btnClearCustom.addEventListener('click', () => { customItems = []; renderEngine(); });
+        
+        btnExport.addEventListener('click', () => {
+            const data = JSON.stringify(customItems.map(i => ({x: i.x, y: i.y, cW: i.cW, cH: i.cH, rotate: i.rotate})));
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([data], {type: 'application/json'}));
+            a.download = 'layout-studio.json';
+            a.click();
+        });
+
+        btnImport.addEventListener('change', e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const data = JSON.parse(ev.target.result);
+                customItems = data.map(i => ({...i, img: activeSingleImage}));
+                renderEngine();
+            };
+            reader.readAsText(file);
+        });
+
+        // ---- LOGIKA BULK MASSAL (TRUE 2D BIN PACKING & MULTI PAGE) ----
+        bulkUpload.addEventListener('change', async e => {
+            if (aiBgToggle.checked || aiCropToggle.checked) downloadBtn.innerText = "⏳ Memproses AI secara Massal...";
+            
+            for(let file of e.target.files) {
+                await new Promise(resolveFile => {
+                    let reader = new FileReader();
+                    reader.onload = ev => {
+                        let img = new Image();
+                        img.onload = async () => {
+                            let finalImg = img;
+                            if (aiBgToggle.checked || aiCropToggle.checked) {
+                                const processedUrl = await processAI(img);
+                                finalImg = new Image();
+                                await new Promise(res => { finalImg.onload = res; finalImg.src = processedUrl; });
+                            }
+                            bulkImages.push({ file: file.name, img: finalImg, q23: 0, q34: 0, q46: 0 });
+                            renderBulkTableUI();
+                            resolveFile();
+                        };
+                        img.src = ev.target.result;
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+            if (aiBgToggle.checked || aiCropToggle.checked) downloadBtn.innerText = "⬇️ Download Gambar Cetak";
+        });
+
+        function renderBulkTableUI() {
+            if (bulkImages.length === 0) return;
+            bulkTableBody.innerHTML = '';
+            bulkImages.forEach((b, idx) => {
+                bulkTableBody.innerHTML += `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="p-2 flex items-center gap-2"><img src="${b.img.src}" class="w-8 h-8 object-cover rounded shadow-sm border"> <span class="truncate w-20" title="${b.file}">${b.file}</span></td>
+                        <td class="p-2 text-center"><input type="number" min="0" value="${b.q23}" onchange="updateBulk(${idx}, 'q23', this.value)" class="w-12 border border-gray-300 rounded p-1 text-center"></td>
+                        <td class="p-2 text-center"><input type="number" min="0" value="${b.q34}" onchange="updateBulk(${idx}, 'q34', this.value)" class="w-12 border border-gray-300 rounded p-1 text-center"></td>
+                        <td class="p-2 text-center"><input type="number" min="0" value="${b.q46}" onchange="updateBulk(${idx}, 'q46', this.value)" class="w-12 border border-gray-300 rounded p-1 text-center"></td>
+                    </tr>
+                `;
+            });
+        }
+
+        window.updateBulk = function(idx, field, val) {
+            bulkImages[idx][field] = parseInt(val) || 0;
+        }
+
+        function updateBulkPageUI() {
+            if (appModeSelect.value === 'bulk' && bulkPages.length > 0) {
+                bulkPageControls.classList.remove('hidden');
+                bulkPageLabel.innerText = `Halaman ${currentBulkPage + 1} / ${bulkPages.length}`;
+                btnPrevPage.disabled = currentBulkPage === 0;
+                btnNextPage.disabled = currentBulkPage === bulkPages.length - 1;
+            } else {
+                bulkPageControls.classList.add('hidden');
+            }
+        }
+
+        btnPrevPage.addEventListener('click', () => { if(currentBulkPage > 0) { currentBulkPage--; updateBulkPageUI(); renderEngine(); }});
+        btnNextPage.addEventListener('click', () => { if(currentBulkPage < bulkPages.length - 1) { currentBulkPage++; updateBulkPageUI(); renderEngine(); }});
+
+        btnGenerateBulk.addEventListener('click', () => {
+            bulkPages = [];
+            currentBulkPage = 0;
+            let pool = [];
+            
+            bulkImages.forEach(b => {
+                for(let i=0; i<b.q46; i++) pool.push({ img: b.img, cW: W46, cH: H46, bW: bW46, bH: bH46 });
+                for(let i=0; i<b.q34; i++) pool.push({ img: b.img, cW: W34, cH: H34, bW: bW34, bH: bH34 });
+                for(let i=0; i<b.q23; i++) pool.push({ img: b.img, cW: W23, cH: H23, bW: bW23, bH: bH23 });
+            });
+
+            pool.sort((a, b) => (b.bW * b.bH) - (a.bW * a.bH));
+
+            const availW = globalCanvasW - (2 * globalMargin);
+            const availH = globalCanvasH - (2 * globalMargin);
+            let pages = [];
+
+            function packItem(item) {
+                for (let pIdx = 0; pIdx < pages.length; pIdx++) {
+                    let page = pages[pIdx];
+                    for (let sIdx = 0; sIdx < page.spaces.length; sIdx++) {
+                        let space = page.spaces[sIdx];
+                        let rot = false, fit = false;
+
+                        if (item.bW <= space.w && item.bH <= space.h) { fit = true; }
+                        else if (item.bH <= space.w && item.bW <= space.h) { fit = true; rot = true; }
+
+                        if (fit) {
+                            let w = rot ? item.bH : item.bW;
+                            let h = rot ? item.bW : item.bH;
+                            
+                            page.items.push({ ...item, x: space.x + globalMargin, y: space.y + globalMargin, rotate: rot });
+
+                            let spaceR = { x: space.x + w, y: space.y, w: space.w - w, h: h };
+                            let spaceB = { x: space.x, y: space.y + h, w: space.w, h: space.h - h };
+
+                            page.spaces.splice(sIdx, 1);
+                            if (spaceR.w > 0 && spaceR.h > 0) page.spaces.push(spaceR);
+                            if (spaceB.w > 0 && spaceB.h > 0) page.spaces.push(spaceB);
+
+                            page.spaces.sort((a, b) => (a.y === b.y) ? a.x - b.x : a.y - b.y);
+                            return true;
+                        }
+                    }
+                }
+                return false; 
+            }
+
+            for (let item of pool) {
+                if (!packItem(item)) {
+                    let newPage = { items: [], spaces: [{ x: 0, y: 0, w: availW, h: availH }] };
+                    pages.push(newPage);
+                    packItem(item); 
+                }
+            }
+
+            bulkPages = pages;
+            updateBulkPageUI();
+            renderEngine();
+        });
+
+        function renderBulk() {
+            if (bulkPages.length === 0) return;
+            const pageItems = bulkPages[currentBulkPage].items;
+            for (let itm of pageItems) {
+                drawBox(itm.img, itm.x, itm.y, itm.cW, itm.cH, itm.rotate);
+            }
+        }
+
+        // ---- EXPORT HASIL CETAK (TERMASUK ZIP MULTI-PAGE) ----
+        downloadBtn.addEventListener('click', async () => {
+            const tempHover = isHovering;
+            isHovering = false; 
+            marginOverlay.style.display = 'none'; 
+            
+            if (appModeSelect.value === 'bulk' && bulkPages.length > 1) {
+                downloadBtn.innerText = "⏳ Memproses ZIP Multi-Page...";
+                downloadBtn.disabled = true;
+
+                const zip = new JSZip();
+                for (let i = 0; i < bulkPages.length; i++) {
+                    currentBulkPage = i;
+                    renderEngine(); 
+                    
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    zip.file(`Cetak-Pasfoto-Halaman-${i + 1}.png`, blob);
+                }
+                
+                currentBulkPage = 0;
+                updateBulkPageUI();
+                renderEngine();
+                
+                const zipContent = await zip.generateAsync({ type: 'blob' });
+                saveAs(zipContent, `Cetak-Massal-${canvasSizeSelect.value}.zip`);
+                
+                downloadBtn.innerHTML = "⬇️ Download Gambar Cetak";
+                downloadBtn.disabled = false;
+            } else {
+                renderEngine();
+                const link = document.createElement('a');
+                link.download = `Cetak-Pasfoto-${canvasSizeSelect.value}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }
+            
+            isHovering = tempHover;
+            renderEngine();
+        });
+
+    </script>
+</body>
+</html>
